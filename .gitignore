@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Next.js build output
+client/.next/
+client/out/
+
+# Environment variables
+.env
+.env*.local
+server/.env
+client/.env*
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
