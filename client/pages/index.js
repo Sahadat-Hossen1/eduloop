@@ -115,6 +115,8 @@ export default function Home() {
       return data;
     },
     getNextPageParam: (lastPage) => (lastPage?.hasMore ? lastPage.page + 1 : undefined),
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const loadMoreRef = useRef(null);
@@ -395,6 +397,8 @@ export default function Home() {
         video={activeVideo}
         onClose={() => setActiveVideo(null)}
         user={user}
+        relatedVideos={videos}
+        onSelectVideo={setActiveVideo}
       />
 
       <AuthModal
