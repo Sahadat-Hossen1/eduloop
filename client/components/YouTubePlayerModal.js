@@ -11,6 +11,22 @@ export default function YouTubePlayerModal({ video, onClose, user }) {
   useEffect(() => {
     if (!video) return;
 
+    if (typeof window !== 'undefined') {
+      try {
+        const now = Date.now();
+        const TEN_MINS = 10 * 60 * 1000;
+        const existing = JSON.parse(localStorage.getItem('eduloop_recent_interests') || '[]')
+          .filter((item) => now - item.ts <= TEN_MINS);
+        const newTags = [...(video.tags || []), video.category].filter(Boolean);
+        newTags.forEach((tag) => {
+          existing.unshift({ tag: String(tag).toLowerCase(), ts: now });
+        });
+        localStorage.setItem('eduloop_recent_interests', JSON.stringify(existing.slice(0, 30)));
+      } catch {
+        // ignore storage errors
+      }
+    }
+
     if (user) {
       api
         .post('/videos/history', {
@@ -30,7 +46,7 @@ export default function YouTubePlayerModal({ video, onClose, user }) {
         videoId: video.youtubeVideoId,
         playerVars: {
           autoplay: 1,
-          controls: 0,
+          controls: 1,
           modestbranding: 1,
           rel: 0,
         },

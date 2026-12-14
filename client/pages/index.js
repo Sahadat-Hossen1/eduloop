@@ -77,6 +77,20 @@ export default function Home() {
     }
   }, [router.isReady, router.query.pass]);
 
+  const getRecentTagsParam = () => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const now = Date.now();
+      const TEN_MINS = 10 * 60 * 1000;
+      const items = JSON.parse(localStorage.getItem('eduloop_recent_interests') || '[]')
+        .filter((item) => now - item.ts <= TEN_MINS)
+        .map((item) => item.tag);
+      return [...new Set(items)].slice(0, 8).join(',');
+    } catch {
+      return '';
+    }
+  };
+
   const {
     data: videosData,
     isLoading: videosLoading,
@@ -94,6 +108,8 @@ export default function Home() {
           isShort: false,
           limit: videoLimit,
           page: pageParam,
+          shuffle: 'true',
+          recentTags: getRecentTagsParam(),
         },
       });
       return data;
