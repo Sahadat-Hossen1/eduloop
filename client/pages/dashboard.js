@@ -14,6 +14,50 @@ export default function Dashboard() {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Tech Stack');
   const [statusMsg, setStatusMsg] = useState('');
+  const [videoLimit, setVideoLimit] = useState(100);
+  const [reelLimit, setReelLimit] = useState(30);
+  const [dailySpendList, setDailySpendList] = useState([]);
+  const [selectedSpendDate, setSelectedSpendDate] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const savedVideoLimit = Number(localStorage.getItem('eduloop_video_limit'));
+    const savedReelLimit = Number(localStorage.getItem('eduloop_reel_limit'));
+    if (savedVideoLimit > 0) setVideoLimit(savedVideoLimit);
+    if (savedReelLimit > 0) setReelLimit(savedReelLimit);
+
+    const days = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('eduloop_time_spent_')) {
+        const date = key.replace('eduloop_time_spent_', '');
+        const totalSeconds = parseInt(localStorage.getItem(key) || '0', 10) || 0;
+        let hourly = {};
+        try {
+          hourly = JSON.parse(localStorage.getItem(`eduloop_hourly_spent_${date}`) || '{}');
+        } catch {
+          hourly = {};
+        }
+        days.push({ date, totalSeconds, hourly });
+      }
+    }
+    days.sort((a, b) => b.date.localeCompare(a.date));
+    setDailySpendList(days);
+    if (days.length > 0) {
+      setSelectedSpendDate(days[0].date);
+    }
+  }, [elapsedSeconds]);
+
+  const handleSaveLimits = (e) => {
+    e.preventDefault();
+    const vLimit = Math.max(1, Math.min(500, Number(videoLimit) || 100));
+    const rLimit = Math.max(1, Math.min(200, Number(reelLimit) || 30));
+    setVideoLimit(vLimit);
+    setReelLimit(rLimit);
+    localStorage.setItem('eduloop_video_limit', String(vLimit));
+    localStorage.setItem('eduloop_reel_limit', String(rLimit));
+    setStatusMsg(`Feed limits saved: ${vLimit} videos, ${rLimit} reels.`);
+  };
 
   // Redirect non-admin / guest pass users away from dashboard
   useEffect(() => {
@@ -35,6 +79,23 @@ export default function Dashboard() {
       const { data } = await api.get('/access/passes');
       return data.passes;
     },
+  });
+
+  const { data: watchHistory = [] } = useQuery({
+    queryKey: ['watchHistory'],
+    queryFn: async () => {
+      const { data } = await api.get('/videos/history');
+      return data.watchHistory || [];
+    },
+  });
+
+  const clearHistoryMutation = useMutation({
+    mutationFn: () => api.delete('/videos/history'),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['watchHistory']);
+      setStatusMsg('Watch history cleared.');
+    },
+    onError: (err) => setStatusMsg(err.response?.data?.message || 'Failed to clear history'),
   });
 
   const { data: devices = [] } = useQuery({
@@ -231,6 +292,211 @@ export default function Dashboard() {
             {statusMsg}
           </div>
         )}
+
+        {/* Feed Fetch Limits Control */}
+        <form
+          onSubmit={handleSaveLimits}
+          className="mb-6 flex flex-wrap items-end gap-4 rounded-xl border border-skillflex-border bg-skillflex-surface p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-gray-400">Videos Fetch Limit</label>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={videoLimit}
+              onChange={(e) => setVideoLimit(e.target.value)}
+              className="w-36 rounded-lg border border-skillflex-border bg-skillflex-bg px-3 py-2 text-sm text-white focus:border-skillflex-accent focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-gray-400">Reels Fetch Limit</label>
+            <input
+              type="number"
+              min={1}
+              max={200}
+              value={reelLimit}
+              onChange={(e) => setReelLimit(e.target.value)}
+              className="w-36 rounded-lg border border-skillflex-border bg-skillflex-bg px-3 py-2 text-sm text-white focus:border-skillflex-accent focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="rounded-lg bg-skillflex-accent px-4 py-2 text-sm font-medium text-white hover:bg-blue-600"
+          >
+            Save Fetch Limits
+          </button>
+        </form>
+
+        {/* 30-Day Watch History */}
+        <section className="mb-8 rounded-xl border border-skillflex-border bg-skillflex-surface p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-white">30-Day Watch History</h2>
+              <p className="text-xs text-gray-400">
+                Videos and Reels watched in the last 30 days ({watchHistory.length})
+              </p>
+            </div>
+            {watchHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => clearHistoryMutation.mutate()}
+                disabled={clearHistoryMutation.isPending}
+                className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+              >
+                {clearHistoryMutation.isPending ? 'Clearing...' : 'Clear History'}
+              </button>
+            )}
+          </div>
+
+          {watchHistory.length === 0 ? (
+            <p className="text-xs text-gray-400">No videos or reels watched in the last 30 days.</p>
+          ) : (
+            <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+              {watchHistory.map((item) => (
+                <div
+                  key={`${item.videoId}-${item.watchedAt}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-skillflex-border bg-skillflex-bg p-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {item.thumbnailUrl ? (
+                      <img
+                        src={item.thumbnailUrl}
+                        alt={item.title}
+                        className="h-12 w-20 flex-shrink-0 rounded object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-20 flex-shrink-0 items-center justify-center rounded bg-[#272727] text-xs text-gray-400">
+                        {item.isShort ? 'Reel' : 'Video'}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-white">{item.title}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                            item.isShort
+                              ? 'bg-red-500/20 text-red-300'
+                              : 'bg-blue-500/20 text-blue-300'
+                          }`}
+                        >
+                          {item.isShort ? 'Reel' : 'Video'}
+                        </span>
+                        {item.channelTitle && <span>{item.channelTitle}</span>}
+                        <span>• {new Date(item.watchedAt).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Spend Time Analytics (Daily & Hourly) */}
+        <section className="mb-8 rounded-xl border border-skillflex-border bg-skillflex-surface p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-white">Spend Time Analytics</h2>
+              <p className="text-xs text-gray-400">
+                Daily usage and hourly breakdown (minutes spent per hour)
+              </p>
+            </div>
+            <span className="rounded-lg border border-skillflex-border bg-skillflex-bg px-3 py-1 text-xs font-medium text-blue-300">
+              Today: {formatDuration(elapsedSeconds)}
+            </span>
+          </div>
+
+          {dailySpendList.length === 0 ? (
+            <p className="text-xs text-gray-400">No usage time recorded yet.</p>
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2">
+              {/* Daily List */}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Daily Summary
+                </p>
+                <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  {dailySpendList.map((day) => {
+                    const isSelected = day.date === selectedSpendDate;
+                    return (
+                      <button
+                        key={day.date}
+                        type="button"
+                        onClick={() => setSelectedSpendDate(day.date)}
+                        className={`flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left text-sm transition ${
+                          isSelected
+                            ? 'border-skillflex-accent bg-skillflex-accent/15 text-white'
+                            : 'border-skillflex-border bg-skillflex-bg text-gray-300 hover:border-gray-500'
+                        }`}
+                      >
+                        <span className="font-medium">{day.date}</span>
+                        <span className="text-xs font-semibold text-blue-300">
+                          {formatDuration(day.totalSeconds)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Hourly Breakdown */}
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Hourly Breakdown ({selectedSpendDate})
+                </p>
+                {(() => {
+                  const activeDay = dailySpendList.find((d) => d.date === selectedSpendDate);
+                  const entries = Object.entries(activeDay?.hourly || {})
+                    .filter(([, secs]) => secs > 0)
+                    .sort(([a], [b]) => a.localeCompare(b));
+
+                  if (entries.length === 0) {
+                    return (
+                      <p className="rounded-lg border border-skillflex-border bg-skillflex-bg p-4 text-xs text-gray-400">
+                        No hourly breakdown recorded for this date yet.
+                      </p>
+                    );
+                  }
+
+                  return (
+                    <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                      {entries.map(([hour, secs]) => {
+                        const hNum = parseInt(hour, 10);
+                        const label = `${String(hNum).padStart(2, '0')}:00 - ${String(
+                          (hNum + 1) % 24
+                        ).padStart(2, '0')}:00`;
+                        const mins = (secs / 60).toFixed(1);
+                        const pct = Math.min(100, Math.round((secs / 3600) * 100));
+                        return (
+                          <div
+                            key={hour}
+                            className="rounded-lg border border-skillflex-border bg-skillflex-bg p-2.5"
+                          >
+                            <div className="mb-1 flex items-center justify-between text-xs">
+                              <span className="font-medium text-gray-200">{label}</span>
+                              <span className="font-semibold text-blue-300">
+                                {mins} min ({formatDuration(secs)})
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#272727]">
+                              <div
+                                className="h-full rounded-full bg-skillflex-accent"
+                                style={{ width: `${Math.max(4, pct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+        </section>
 
         <form
           onSubmit={handleAdd}

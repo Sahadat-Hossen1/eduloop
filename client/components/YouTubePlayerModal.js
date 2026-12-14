@@ -16,6 +16,9 @@ export default function YouTubePlayerModal({ video, onClose, user }) {
         .post('/videos/history', {
           videoId: video.youtubeVideoId,
           title: video.title,
+          isShort: Boolean(video.isShort),
+          thumbnailUrl: video.thumbnailUrl || '',
+          channelTitle: video.channelTitle || '',
           progressSeconds: 0,
         })
         .catch(() => {});
@@ -48,7 +51,21 @@ export default function YouTubePlayerModal({ video, onClose, user }) {
       loadPlayer();
     }
 
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: video.title || 'EduLoop Video',
+        artist: video.channelTitle || 'EduLoop',
+        album: 'EduLoop',
+        artwork: video.thumbnailUrl ? [{ src: video.thumbnailUrl, sizes: '512x512', type: 'image/jpeg' }] : [],
+      });
+      navigator.mediaSession.setActionHandler('play', () => playerRef.current?.playVideo?.());
+      navigator.mediaSession.setActionHandler('pause', () => playerRef.current?.pauseVideo?.());
+    }
+
     return () => {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = null;
+      }
       if (playerRef.current && typeof playerRef.current.destroy === 'function') {
         playerRef.current.destroy();
       }

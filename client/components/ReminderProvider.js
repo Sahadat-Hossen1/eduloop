@@ -113,6 +113,15 @@ export function ReminderProvider({ children }) {
           const next = prev + 1;
           try {
             localStorage.setItem(getTodayKey(), String(next));
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const hourlyKey = `eduloop_hourly_spent_${yyyy}-${mm}-${dd}`;
+            const hourlyData = JSON.parse(localStorage.getItem(hourlyKey) || '{}');
+            hourlyData[hh] = (hourlyData[hh] || 0) + 1;
+            localStorage.setItem(hourlyKey, JSON.stringify(hourlyData));
           } catch {
             // ignore
           }

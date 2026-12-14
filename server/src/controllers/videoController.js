@@ -42,20 +42,48 @@ const getVideoById = async (req, res, next) => {
   }
 };
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+const filterLast30Days = (history = []) => {
+  const cutoff = Date.now() - THIRTY_DAYS_MS;
+  return history
+    .filter((item) => new Date(item.watchedAt).getTime() >= cutoff)
+    .sort((a, b) => new Date(b.watchedAt) - new Date(a.watchedAt));
+};
+
 const recordWatchHistory = async (req, res, next) => {
   try {
-    const { videoId, title, progressSeconds = 0 } = req.body;
+    const {
+      videoId,
+      title,
+      isShort = false,
+      thumbnailUrl = '',
+      channelTitle = '',
+      progressSeconds = 0,
+    } = req.body;
     const user = await User.findById(req.user._id);
-    const existingIndex = user.watchHistory.findIndex((item) => item.videoId === videoId);
+    const recentHistory = filterLast30Days(user.watchHistory);
+    const existingIndex = recentHistory.findIndex((item) => item.videoId === videoId);
 
     if (existingIndex > -1) {
-      user.watchHistory[existingIndex].watchedAt = new Date();
-      user.watchHistory[existingIndex].progressSeconds = progressSeconds;
+      recentHistory[existingIndex].watchedAt = new Date();
+      recentHistory[existingIndex].progressSeconds = progressSeconds;
+      recentHistory[existingIndex].isShort = Boolean(isShort);
+      if (thumbnailUrl) recentHistory[existingIndex].thumbnailUrl = thumbnailUrl;
+      if (channelTitle) recentHistory[existingIndex].channelTitle = channelTitle;
     } else {
-      user.watchHistory.unshift({ videoId, title, progressSeconds, watchedAt: new Date() });
-      user.watchHistory = user.watchHistory.slice(0, 50);
+      recentHistory.unshift({
+        videoId,
+        title,
+        isShort: Boolean(isShort),
+        thumbnailUrl,
+        channelTitle,
+        progressSeconds,
+        watchedAt: new Date(),
+      });
     }
 
+    user.watchHistory = recentHistory.slice(0, 200);
     await user.save();
     res.json({ watchHistory: user.watchHistory });
   } catch (error) {
@@ -63,4 +91,31 @@ const recordWatchHistory = async (req, res, next) => {
   }
 };
 
-module.exports = { getVideos, getVideoById, recordWatchHistory };
+const getWatchHistory = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    const recentHistory = filterLast30Days(user.watchHistory);
+    res.json({ watchHistory: recentHistory });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const clearWatchHistory = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    user.watchHistory = [];
+    await user.save();
+    res.json({ watchHistory: [] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getVideos,
+  getVideoById,
+  recordWatchHistory,
+  getWatchHistory,
+  clearWatchHistory,
+};

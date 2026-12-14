@@ -30,6 +30,16 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState('home');
   const [guestPassInfo, setGuestPassInfo] = useState(null);
   const [guestPassError, setGuestPassError] = useState('');
+  const [videoLimit, setVideoLimit] = useState(100);
+  const [reelLimit, setReelLimit] = useState(30);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const savedVideoLimit = Number(localStorage.getItem('eduloop_video_limit'));
+    const savedReelLimit = Number(localStorage.getItem('eduloop_reel_limit'));
+    if (savedVideoLimit > 0) setVideoLimit(savedVideoLimit);
+    if (savedReelLimit > 0) setReelLimit(savedReelLimit);
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('skillflex_token');
@@ -68,20 +78,20 @@ export default function Home() {
   }, [router.isReady, router.query.pass]);
 
   const { data: videosData, isLoading: videosLoading } = useQuery({
-    queryKey: ['videos', selectedCategory, searchQuery],
+    queryKey: ['videos', selectedCategory, searchQuery, videoLimit],
     queryFn: async () => {
       const { data } = await api.get('/videos', {
-        params: { category: selectedCategory, search: searchQuery, isShort: false, limit: 20 },
+        params: { category: selectedCategory, search: searchQuery, isShort: false, limit: videoLimit },
       });
       return data.videos;
     },
   });
 
   const { data: reelsData } = useQuery({
-    queryKey: ['reels', searchQuery],
+    queryKey: ['reels', searchQuery, reelLimit],
     queryFn: async () => {
       const { data } = await api.get('/videos', {
-        params: { search: searchQuery, isShort: true, limit: 15 },
+        params: { search: searchQuery, isShort: true, limit: reelLimit },
       });
       return data.videos;
     },
