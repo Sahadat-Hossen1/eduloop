@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Clapperboard } from 'lucide-react';
+import {
+  Home as HomeIcon,
+  Clapperboard,
+  Bookmark,
+  User as UserIcon,
+  Flame,
+  LayoutDashboard,
+} from 'lucide-react';
 import Header from '../components/Header';
 import VideoCard from '../components/VideoCard';
 import ReelCard from '../components/ReelCard';
@@ -18,12 +26,10 @@ export default function Home() {
   const [activeVideo, setActiveVideo] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState('home');
   const [guestPassInfo, setGuestPassInfo] = useState(null);
   const [guestPassError, setGuestPassError] = useState('');
-
-  const topCarouselRef = useRef(null);
-  const reelsCarouselRef = useRef(null);
-  const bottomCarouselRef = useRef(null);
 
   useEffect(() => {
     const token = localStorage.getItem('skillflex_token');
@@ -81,11 +87,6 @@ export default function Home() {
     },
   });
 
-  const scrollRow = (ref, direction) => {
-    if (!ref.current) return;
-    ref.current.scrollBy({ left: direction * 340, behavior: 'smooth' });
-  };
-
   const handleLogout = async () => {
     try {
       await api.post('/auth/logout');
@@ -97,130 +98,234 @@ export default function Home() {
 
   const videos = videosData || [];
   const reels = reelsData || [];
-  const topRow = videos.slice(0, 6);
-  const bottomRow = videos.slice(6, 12);
+  const topVideos = videos.slice(0, 4);
+  const remainingVideos = videos.slice(4);
+
+  const scrollToSection = (id, tab) => {
+    setActiveTab(tab);
+    if (tab === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <div className="min-h-screen bg-skillflex-bg text-gray-100">
+    <div className="min-h-screen bg-[#0f0f0f] text-[#f1f1f1] pb-16 sm:pb-8">
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
+        onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {/* Category Pills */}
-        <div className="mb-6 flex flex-wrap items-center gap-2.5">
-          {CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                  active
-                    ? 'bg-skillflex-accent text-white shadow'
-                    : 'border border-skillflex-border bg-skillflex-surface text-gray-300 hover:border-gray-500 hover:text-white'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex">
+        {/* Desktop Sidebar */}
+        <aside
+          className={`hidden lg:flex flex-col flex-shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto bg-[#0f0f0f] px-3 py-3 transition-all ${
+            sidebarOpen ? 'w-60' : 'w-[72px] items-center px-1.5'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => scrollToSection('top', 'home')}
+            className={`flex items-center gap-5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              activeTab === 'home' ? 'bg-[#272727] text-white' : 'text-[#f1f1f1] hover:bg-[#272727]'
+            } ${!sidebarOpen ? 'flex-col gap-1 px-2 py-3 text-[10px]' : ''}`}
+          >
+            <HomeIcon className="h-5 w-5 flex-shrink-0" />
+            <span>Home</span>
+          </button>
 
-        {/* Top 16:9 Video Carousel */}
-        <section className="relative">
-          {videosLoading ? (
-            <div className="flex gap-4 overflow-hidden">
-              {[...Array(4)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-56 w-72 flex-shrink-0 animate-pulse rounded-xl bg-skillflex-surface"
-                />
+          <button
+            type="button"
+            onClick={() => scrollToSection('reels-section', 'reels')}
+            className={`mt-1 flex items-center gap-5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              activeTab === 'reels' ? 'bg-[#272727] text-white' : 'text-[#f1f1f1] hover:bg-[#272727]'
+            } ${!sidebarOpen ? 'flex-col gap-1 px-2 py-3 text-[10px]' : ''}`}
+          >
+            <Clapperboard className="h-5 w-5 flex-shrink-0" />
+            <span>Reels</span>
+          </button>
+
+          {sidebarOpen && (
+            <>
+              <div className="my-3 border-t border-[#272727]" />
+              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-[#aaaaaa]">
+                Explore
+              </p>
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`flex items-center gap-5 rounded-xl px-3 py-2 text-sm transition ${
+                    selectedCategory === cat
+                      ? 'bg-[#272727] font-medium text-white'
+                      : 'text-[#f1f1f1] hover:bg-[#272727]'
+                  }`}
+                >
+                  <Flame className="h-4 w-4 flex-shrink-0 text-[#aaaaaa]" />
+                  <span>{cat}</span>
+                </button>
               ))}
+
+              {user?.role === 'admin' && (
+                <>
+                  <div className="my-3 border-t border-[#272727]" />
+                  <Link
+                    href="/dashboard"
+                    className="flex items-center gap-5 rounded-xl px-3 py-2.5 text-sm font-medium text-[#f1f1f1] hover:bg-[#272727]"
+                  >
+                    <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
+                    <span>Dashboard</span>
+                  </Link>
+                </>
+              )}
+            </>
+          )}
+        </aside>
+
+        {/* Main Content */}
+        <main className="min-w-0 flex-1 sm:px-6 sm:py-3">
+          {/* Category Chips */}
+          <div className="sticky top-14 z-30 bg-[#0f0f0f]/95 backdrop-blur-md px-3 py-2.5 sm:px-0">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+              {CATEGORIES.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`flex-shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                      active
+                        ? 'bg-[#f1f1f1] text-[#0f0f0f]'
+                        : 'bg-[#272727] text-[#f1f1f1] hover:bg-[#3f3f3f]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
             </div>
-          ) : topRow.length === 0 ? (
-            <div className="rounded-xl border border-skillflex-border bg-skillflex-surface p-8 text-center text-sm text-gray-400">
-              No videos found for <span className="font-semibold text-white">{selectedCategory}</span>.
-              Add channels and run a YouTube sync from the Admin Dashboard.
+          </div>
+
+          {guestPassError && (
+            <div className="mx-3 mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300 sm:mx-0">
+              {guestPassError}
             </div>
-          ) : (
-            <div className="group relative">
-              <button
-                type="button"
-                onClick={() => scrollRow(topCarouselRef, -1)}
-                className="absolute -left-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-skillflex-border bg-skillflex-bg/90 p-2 text-white shadow-lg hover:bg-skillflex-accent"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <div
-                ref={topCarouselRef}
-                className="no-scrollbar flex gap-4 overflow-x-auto scroll-smooth pb-2"
-              >
-                {topRow.map((video) => (
+          )}
+
+          {/* Top Videos Grid */}
+          <section className="mt-1 sm:mt-4">
+            {videosLoading ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="flex flex-col gap-3">
+                    <div className="aspect-video w-full animate-pulse bg-[#272727] sm:rounded-xl" />
+                    <div className="flex gap-3 px-3 sm:px-0">
+                      <div className="h-9 w-9 flex-shrink-0 animate-pulse rounded-full bg-[#272727]" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-4/5 animate-pulse rounded bg-[#272727]" />
+                        <div className="h-3 w-1/2 animate-pulse rounded bg-[#272727]" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : topVideos.length === 0 ? (
+              <div className="mx-3 rounded-xl bg-[#181818] p-8 text-center text-sm text-[#aaaaaa] sm:mx-0">
+                No videos found for <span className="font-semibold text-white">{selectedCategory}</span>.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
+                {topVideos.map((video) => (
                   <VideoCard key={video._id} video={video} onSelect={setActiveVideo} />
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => scrollRow(topCarouselRef, 1)}
-                className="absolute -right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-skillflex-border bg-skillflex-bg/90 p-2 text-white shadow-lg hover:bg-skillflex-accent"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
 
-        {/* Reels Section */}
-        <section id="reels-section" className="my-8 border-y border-skillflex-border py-6">
-          <div className="mb-4 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-lg border border-skillflex-border bg-skillflex-surface px-3.5 py-1.5 text-sm font-semibold text-white">
-              <Clapperboard className="h-4 w-4 text-skillflex-accent" />
-              Reels
-            </span>
-          </div>
+          {/* Reels / Shorts Shelf */}
+          {reels.length > 0 && (
+            <section id="reels-section" className="my-6 border-y border-[#272727] py-5 sm:my-8">
+              <div className="mb-4 flex items-center gap-2 px-3 sm:px-0">
+                <Clapperboard className="h-5 w-5 text-[#ff0000]" />
+                <h2 className="text-lg font-bold text-white">Reels</h2>
+              </div>
 
-          {reels.length === 0 ? (
-            <p className="text-center text-xs text-gray-500">No Reels synced yet.</p>
-          ) : (
-            <div className="relative">
-              <div
-                ref={reelsCarouselRef}
-                className="no-scrollbar flex gap-4 overflow-x-auto scroll-smooth pb-2"
-              >
-                {reels.map((reel) => (
+              <div className="grid grid-cols-2 gap-2 px-3 sm:grid-cols-3 sm:gap-4 sm:px-0 md:grid-cols-4 lg:grid-cols-5">
+                {reels.slice(0, 10).map((reel) => (
                   <ReelCard key={reel._id} video={reel} onSelect={setActiveVideo} />
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => scrollRow(reelsCarouselRef, 1)}
-                className="absolute -right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-skillflex-border bg-skillflex-bg/90 p-2 text-white shadow-lg hover:bg-skillflex-accent"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            </section>
           )}
-        </section>
 
-        {/* Bottom 16:9 Video Carousel */}
-        {bottomRow.length > 0 && (
-          <section className="relative">
-            <div
-              ref={bottomCarouselRef}
-              className="no-scrollbar flex gap-4 overflow-x-auto scroll-smooth pb-2"
-            >
-              {bottomRow.map((video) => (
-                <VideoCard key={video._id} video={video} onSelect={setActiveVideo} />
-              ))}
-            </div>
-          </section>
-        )}
-      </main>
+          {/* Remaining Videos Grid */}
+          {remainingVideos.length > 0 && (
+            <section className="mt-4">
+              <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-3 xl:grid-cols-4">
+                {remainingVideos.map((video) => (
+                  <VideoCard key={video._id} video={video} onSelect={setActiveVideo} />
+                ))}
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-14 items-center justify-around border-t border-[#272727] bg-[#0f0f0f] sm:hidden">
+        <button
+          type="button"
+          onClick={() => scrollToSection('top', 'home')}
+          className={`flex flex-col items-center gap-0.5 text-[10px] ${
+            activeTab === 'home' ? 'text-white' : 'text-[#aaaaaa]'
+          }`}
+        >
+          <HomeIcon className="h-5 w-5" />
+          <span>Home</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => scrollToSection('reels-section', 'reels')}
+          className={`flex flex-col items-center gap-0.5 text-[10px] ${
+            activeTab === 'reels' ? 'text-white' : 'text-[#aaaaaa]'
+          }`}
+        >
+          <Clapperboard className="h-5 w-5" />
+          <span>Reels</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCategory('All')}
+          className="flex flex-col items-center gap-0.5 text-[10px] text-[#aaaaaa]"
+        >
+          <Bookmark className="h-5 w-5" />
+          <span>Saved</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (user?.role === 'admin') {
+              router.push('/dashboard');
+            } else {
+              setAuthOpen(true);
+            }
+          }}
+          className="flex flex-col items-center gap-0.5 text-[10px] text-[#aaaaaa]"
+        >
+          <UserIcon className="h-5 w-5" />
+          <span>Profile</span>
+        </button>
+      </nav>
 
       <YouTubePlayerModal
         video={activeVideo}
