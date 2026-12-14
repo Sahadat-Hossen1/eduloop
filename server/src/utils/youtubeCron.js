@@ -26,8 +26,16 @@ const syncChannelVideos = async (channel) => {
 
   let uploadsPlaylistId = channel.uploadsPlaylistId;
   if (!uploadsPlaylistId) {
+    const isHandle = channel.youtubeChannelId.startsWith('@');
+    const chParams = {
+      part: 'contentDetails',
+      key: apiKey,
+      ...(isHandle
+        ? { forHandle: channel.youtubeChannelId }
+        : { id: channel.youtubeChannelId }),
+    };
     const chRes = await axios.get(`${YOUTUBE_API_BASE}/channels`, {
-      params: { part: 'contentDetails', id: channel.youtubeChannelId, key: apiKey },
+      params: chParams,
     });
     const item = chRes.data.items?.[0];
     if (!item) return 0;
