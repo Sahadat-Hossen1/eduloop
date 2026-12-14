@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   Home as HomeIcon,
   Clapperboard,
@@ -77,15 +77,46 @@ export default function Home() {
     }
   }, [router.isReady, router.query.pass]);
 
-  const { data: videosData, isLoading: videosLoading } = useQuery({
+  const {
+    data: videosData,
+    isLoading: videosLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['videos', selectedCategory, searchQuery, videoLimit],
-    queryFn: async () => {
+    initialPageParam: 1,
+    queryFn: async ({ pageParam = 1 }) => {
       const { data } = await api.get('/videos', {
-        params: { category: selectedCategory, search: searchQuery, isShort: false, limit: videoLimit },
+        params: {
+          category: selectedCategory,
+          search: searchQuery,
+          isShort: false,
+          limit: videoLimit,
+          page: pageParam,
+        },
       });
-      return data.videos;
+      return data;
     },
+    getNextPageParam: (lastPage) => (lastPage?.hasMore ? lastPage.page + 1 : undefined),
   });
+
+  const loadMoreRef = useRef(null);
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasNextPage) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: '300px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const { data: reelsData } = useQuery({
     queryKey: ['reels', searchQuery, reelLimit],
@@ -106,7 +137,7 @@ export default function Home() {
     setAuthOpen(false);
   };
 
-  const videos = videosData || [];
+  const videos = videosData?.pages?.flatMap((page) => page.videos) || [];
   const reels = reelsData || [];
   const topVideos = videos.slice(0, 4);
   const remainingVideos = videos.slice(4);
@@ -285,6 +316,13 @@ export default function Home() {
               </div>
             </section>
           )}
+
+          {/* Infinite Scroll Sentinel */}
+          <div ref={loadMoreRef} className="flex justify-center py-6">
+            {isFetchingNextPage && (
+              <span className="text-xs text-[#aaaaaa]">Loading more videos...</span>
+            )}
+          </div>
         </main>
       </div>
 

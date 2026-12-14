@@ -3,7 +3,10 @@ const User = require('../models/User');
 
 const getVideos = async (req, res, next) => {
   try {
-    const { category, search, isShort, limit = 24 } = req.query;
+    const { category, search, isShort, limit = 24, page = 1 } = req.query;
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.max(1, Number(limit) || 24);
+    const skipNum = (pageNum - 1) * limitNum;
     const filter = {};
 
     if (category && category !== 'All') {
@@ -22,9 +25,15 @@ const getVideos = async (req, res, next) => {
 
     const videos = await VideoCache.find(filter)
       .sort({ publishedAt: -1 })
-      .limit(Number(limit));
+      .skip(skipNum)
+      .limit(limitNum);
 
-    res.json({ count: videos.length, videos });
+    res.json({
+      count: videos.length,
+      page: pageNum,
+      hasMore: videos.length === limitNum,
+      videos,
+    });
   } catch (error) {
     next(error);
   }
