@@ -7,9 +7,9 @@ export default function Header({ searchQuery, onSearchChange, user, onOpenAuth }
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-skillflex-accent font-bold text-white shadow-sm">
-            S
+            E
           </div>
-          <span className="text-lg font-bold tracking-tight text-white">SkillFlex</span>
+          <span className="text-lg font-bold tracking-tight text-white">EduLoop</span>
         </Link>
 
         <div className="relative flex-1 max-w-xl">

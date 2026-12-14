@@ -10,6 +10,10 @@ api.interceptors.request.use((config) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    const guestPass = localStorage.getItem('eduloop_guest_pass');
+    if (guestPass) {
+      config.headers['x-guest-pass'] = guestPass;
+    }
   }
   return config;
 });

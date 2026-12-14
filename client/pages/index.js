@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Clapperboard } from 'lucide-react';
 import Header from '../components/Header';
@@ -11,11 +12,14 @@ import api from '../utils/api';
 const CATEGORIES = ['All', 'Motivational', 'Gov Job', 'Tech Stack'];
 
 export default function Home() {
+  const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeVideo, setActiveVideo] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState(null);
+  const [guestPassInfo, setGuestPassInfo] = useState(null);
+  const [guestPassError, setGuestPassError] = useState('');
 
   const topCarouselRef = useRef(null);
   const reelsCarouselRef = useRef(null);
@@ -30,6 +34,32 @@ export default function Home() {
         .catch(() => localStorage.removeItem('skillflex_token'));
     }
   }, []);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const urlPass = typeof router.query.pass === 'string' ? router.query.pass : null;
+    const storedPass = urlPass || localStorage.getItem('eduloop_guest_pass');
+
+    if (urlPass) {
+      localStorage.setItem('eduloop_guest_pass', urlPass);
+    }
+
+    if (storedPass) {
+      api
+        .get('/access/verify', { params: { token: storedPass } })
+        .then(({ data }) => {
+          setGuestPassInfo(data);
+          setGuestPassError('');
+        })
+        .catch(() => {
+          localStorage.removeItem('eduloop_guest_pass');
+          setGuestPassInfo(null);
+          if (urlPass) {
+            setGuestPassError('This friend access link is invalid or has expired.');
+          }
+        });
+    }
+  }, [router.isReady, router.query.pass]);
 
   const { data: videosData, isLoading: videosLoading } = useQuery({
     queryKey: ['videos', selectedCategory, searchQuery],

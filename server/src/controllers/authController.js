@@ -87,4 +87,38 @@ const getMe = async (req, res) => {
   res.json({ user: req.user });
 };
 
-module.exports = { register, login, logout, getMe };
+const updateReminderSettings = async (req, res, next) => {
+  try {
+    const { enabled, dailyLimitMinutes, message, soundEnabled } = req.body;
+    const updates = {};
+
+    if (typeof enabled === 'boolean') {
+      updates['reminderSettings.enabled'] = enabled;
+    }
+    if (dailyLimitMinutes !== undefined) {
+      const minutes = Number(dailyLimitMinutes);
+      if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
+        return res.status(400).json({ message: 'dailyLimitMinutes must be between 1 and 1440' });
+      }
+      updates['reminderSettings.dailyLimitMinutes'] = Math.round(minutes);
+    }
+    if (typeof message === 'string') {
+      updates['reminderSettings.message'] = message.trim().slice(0, 200);
+    }
+    if (typeof soundEnabled === 'boolean') {
+      updates['reminderSettings.soundEnabled'] = soundEnabled;
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    res.json({ reminderSettings: user.reminderSettings });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { register, login, logout, getMe, updateReminderSettings };

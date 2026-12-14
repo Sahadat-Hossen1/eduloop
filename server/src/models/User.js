@@ -23,6 +23,17 @@ const userSchema = new mongoose.Schema(
     },
     accessExpiresAt: { type: Date, default: null },
     watchHistory: { type: [watchHistorySchema], default: [] },
+    reminderSettings: {
+      enabled: { type: Boolean, default: false },
+      dailyLimitMinutes: { type: Number, default: 30, min: 1, max: 1440 },
+      message: {
+        type: String,
+        default: "Time's up! Take a break and review what you learned.",
+        trim: true,
+        maxlength: 200,
+      },
+      soundEnabled: { type: Boolean, default: true },
+    },
   },
   { timestamps: true }
 );
