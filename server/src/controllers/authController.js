@@ -1,6 +1,36 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const RevokedToken = require('../models/RevokedToken');
+const DeviceSession = require('../models/DeviceSession');
+
+const parseDeviceName = (ua = '') => {
+  let browser = 'Browser';
+  if (ua.includes('Edg/')) browser = 'Edge';
+  else if (ua.includes('Chrome/')) browser = 'Chrome';
+  else if (ua.includes('Firefox/')) browser = 'Firefox';
+  else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browser = 'Safari';
+
+  let os = 'Unknown OS';
+  if (ua.includes('Windows')) os = 'Windows';
+  else if (ua.includes('Android')) os = 'Android';
+  else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
+  else if (ua.includes('Mac OS')) os = 'macOS';
+  else if (ua.includes('Linux')) os = 'Linux';
+
+  return `${browser} on ${os}`;
+};
+
+const createDeviceSession = async (req, userId, token) => {
+  const ua = req.headers['user-agent'] || '';
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || '';
+  await DeviceSession.create({
+    userId,
+    token,
+    deviceName: parseDeviceName(ua),
+    userAgent: ua.slice(0, 300),
+    ip,
+  });
+};
 
 const signToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET || 'dev_secret', {
@@ -25,6 +55,7 @@ const register = async (req, res, next) => {
     });
 
     const token = signToken(user._id);
+    await createDeviceSession(req, user._id, token);
     res.status(201).json({
       token,
       user: {
@@ -57,6 +88,7 @@ const login = async (req, res, next) => {
     }
 
     const token = signToken(user._id);
+    await createDeviceSession(req, user._id, token);
     res.json({
       token,
       user: {
@@ -77,6 +109,7 @@ const logout = async (req, res, next) => {
     const decoded = jwt.decode(req.token);
     const expiresAt = decoded?.exp ? new Date(decoded.exp * 1000) : new Date(Date.now() + 7 * 86400000);
     await RevokedToken.create({ token: req.token, expiresAt });
+    await DeviceSession.updateOne({ token: req.token }, { isRevoked: true });
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     next(error);
@@ -121,4 +154,65 @@ const updateReminderSettings = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, logout, getMe, updateReminderSettings };
+const listDevices = async (req, res, next) => {
+  try {
+    const sessions = await DeviceSession.find({
+      userId: req.user._id,
+      isRevoked: false,
+    })
+      .sort({ lastActiveAt: -1 })
+      .select('-userAgent');
+
+    const devices = sessions.map((s) => ({
+      _id: s._id,
+      deviceName: s.deviceName,
+      ip: s.ip,
+      lastActiveAt: s.lastActiveAt,
+      createdAt: s.createdAt,
+      isCurrent: s.token === req.token,
+    }));
+
+    res.json({ devices });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const revokeDevice = async (req, res, next) => {
+  try {
+    const session = await DeviceSession.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user._id },
+      { isRevoked: true },
+      { new: true }
+    );
+    if (!session) {
+      return res.status(404).json({ message: 'Device session not found' });
+    }
+    res.json({ message: 'Device logged out' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const revokeOtherDevices = async (req, res, next) => {
+  try {
+    await DeviceSession.updateMany(
+      { userId: req.user._id, token: { $ne: req.token }, isRevoked: false },
+      { isRevoked: true }
+    );
+    res.json({ message: 'All other devices logged out' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  logout,
+  getMe,
+  updateReminderSettings,
+  listDevices,
+  revokeDevice,
+  revokeOtherDevices,
+};

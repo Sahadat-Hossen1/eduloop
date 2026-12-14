@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const RevokedToken = require('../models/RevokedToken');
+const DeviceSession = require('../models/DeviceSession');
 
 const protect = async (req, res, next) => {
   try {
@@ -13,6 +14,14 @@ const protect = async (req, res, next) => {
     const isRevoked = await RevokedToken.findOne({ token });
     if (isRevoked) {
       return res.status(401).json({ message: 'Token has been revoked' });
+    }
+
+    const session = await DeviceSession.findOne({ token });
+    if (session && session.isRevoked) {
+      return res.status(401).json({ message: 'Device session has been revoked' });
+    }
+    if (session) {
+      DeviceSession.updateOne({ _id: session._id }, { lastActiveAt: new Date() }).catch(() => {});
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');

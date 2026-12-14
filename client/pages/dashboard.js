@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bell, Clock, Copy, Link2, Plus, RefreshCw, RotateCcw, Trash2, UserCheck, Volume2 } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Copy, Link2, Monitor, Plus, RefreshCw, RotateCcw, Trash2, UserCheck, Volume2 } from 'lucide-react';
 import api from '../utils/api';
 import { formatDuration, useReminder } from '../components/ReminderProvider';
 
@@ -35,6 +35,32 @@ export default function Dashboard() {
       const { data } = await api.get('/access/passes');
       return data.passes;
     },
+  });
+
+  const { data: devices = [] } = useQuery({
+    queryKey: ['devices'],
+    queryFn: async () => {
+      const { data } = await api.get('/auth/devices');
+      return data.devices;
+    },
+  });
+
+  const revokeDeviceMutation = useMutation({
+    mutationFn: (id) => api.delete(`/auth/devices/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['devices']);
+      setStatusMsg('Device logged out.');
+    },
+    onError: (err) => setStatusMsg(err.response?.data?.message || 'Failed to log out device'),
+  });
+
+  const revokeOtherDevicesMutation = useMutation({
+    mutationFn: () => api.delete('/auth/devices'),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['devices']);
+      setStatusMsg('All other devices logged out.');
+    },
+    onError: (err) => setStatusMsg(err.response?.data?.message || 'Failed to log out other devices'),
   });
 
   const createPassMutation = useMutation({
@@ -519,6 +545,61 @@ export default function Dashboard() {
                   </li>
                 );
               })}
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-8 overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-skillflex-border px-5 py-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-white">
+              <Monitor className="h-4 w-4 text-skillflex-accent" />
+              Logged-in Devices ({devices.length})
+            </div>
+            {devices.length > 1 && (
+              <button
+                type="button"
+                onClick={() => revokeOtherDevicesMutation.mutate()}
+                disabled={revokeOtherDevicesMutation.isPending}
+                className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+              >
+                {revokeOtherDevicesMutation.isPending ? 'Logging out...' : 'Log Out Other Devices'}
+              </button>
+            )}
+          </div>
+
+          {devices.length === 0 ? (
+            <div className="p-5 text-sm text-gray-400">No active device sessions recorded yet.</div>
+          ) : (
+            <ul className="divide-y divide-skillflex-border">
+              {devices.map((dev) => (
+                <li key={dev._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-white">{dev.deviceName}</p>
+                      {dev.isCurrent && (
+                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+                          Current
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-400">
+                      {dev.ip ? `IP: ${dev.ip} • ` : ''}
+                      Last active: {new Date(dev.lastActiveAt).toLocaleString()}
+                    </p>
+                  </div>
+
+                  {!dev.isCurrent && (
+                    <button
+                      type="button"
+                      onClick={() => revokeDeviceMutation.mutate(dev._id)}
+                      disabled={revokeDeviceMutation.isPending}
+                      className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+                    >
+                      Log Out
+                    </button>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
         </div>
