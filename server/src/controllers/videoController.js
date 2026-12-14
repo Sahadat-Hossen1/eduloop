@@ -3,7 +3,15 @@ const User = require('../models/User');
 
 const getVideos = async (req, res, next) => {
   try {
-    const { category, search, isShort, limit = 24, page = 1 } = req.query;
+    const {
+      category,
+      search,
+      isShort,
+      limit = 24,
+      page = 1,
+      recentTags = '',
+      shuffle = 'false',
+    } = req.query;
     const pageNum = Math.max(1, Number(page) || 1);
     const limitNum = Math.max(1, Number(limit) || 24);
     const skipNum = (pageNum - 1) * limitNum;
@@ -23,15 +31,59 @@ const getVideos = async (req, res, next) => {
       ];
     }
 
-    const videos = await VideoCache.find(filter)
-      .sort({ publishedAt: -1 })
-      .skip(skipNum)
-      .limit(limitNum);
+    let videos;
+    let hasMore = false;
+
+    if (pageNum === 1 && shuffle === 'true' && !search) {
+      const pool = await VideoCache.find(filter)
+        .sort({ publishedAt: -1 })
+        .limit(limitNum * 3);
+
+      const tagSet = new Set(
+        String(recentTags)
+          .split(',')
+          .map((t) => t.trim().toLowerCase())
+          .filter(Boolean)
+      );
+
+      const shuffleArr = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+
+      if (tagSet.size > 0) {
+        const matched = [];
+        const others = [];
+        pool.forEach((v) => {
+          const vTags = [...(v.tags || []), v.category].map((t) => String(t).toLowerCase());
+          if (vTags.some((t) => tagSet.has(t))) {
+            matched.push(v);
+          } else {
+            others.push(v);
+          }
+        });
+        videos = [...shuffleArr(matched), ...shuffleArr(others)].slice(0, limitNum);
+      } else {
+        videos = shuffleArr(pool).slice(0, limitNum);
+      }
+
+      hasMore = pool.length > limitNum;
+    } else {
+      videos = await VideoCache.find(filter)
+        .sort({ publishedAt: -1 })
+        .skip(skipNum)
+        .limit(limitNum);
+      hasMore = videos.length === limitNum;
+    }
 
     res.json({
       count: videos.length,
       page: pageNum,
-      hasMore: videos.length === limitNum,
+      hasMore,
       videos,
     });
   } catch (error) {
