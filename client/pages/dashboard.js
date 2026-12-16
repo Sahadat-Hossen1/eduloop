@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bell, Clock, Copy, Link2, Monitor, Plus, RefreshCw, RotateCcw, Trash2, UserCheck, Volume2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, Clock, Copy, Link2, Monitor, Plus, RefreshCw, RotateCcw, Sliders, Trash2, UserCheck, Volume2, Youtube } from 'lucide-react';
 import api from '../utils/api';
 import { formatDuration, useReminder } from '../components/ReminderProvider';
 
@@ -18,6 +18,7 @@ export default function Dashboard() {
   const [reelLimit, setReelLimit] = useState(30);
   const [dailySpendList, setDailySpendList] = useState([]);
   const [selectedSpendDate, setSelectedSpendDate] = useState('');
+  const [activeTab, setActiveTab] = useState('overview');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -252,8 +253,8 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-skillflex-bg text-gray-100">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <div className="mb-6 flex items-center justify-between">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               href="/"
@@ -293,6 +294,40 @@ export default function Dashboard() {
           </div>
         )}
 
+        <div className="flex flex-col gap-6 lg:flex-row">
+          <aside className="w-full shrink-0 lg:w-64">
+            <nav className="flex gap-2 overflow-x-auto rounded-xl border border-skillflex-border bg-skillflex-surface p-2 lg:sticky lg:top-6 lg:flex-col">
+              {[
+                { id: 'overview', label: 'Analytics & History', icon: BarChart3 },
+                { id: 'channels', label: 'YouTube Channels', icon: Youtube },
+                { id: 'feed', label: 'Feed & Reminders', icon: Sliders },
+                { id: 'access', label: 'Friend Access', icon: UserCheck },
+                { id: 'devices', label: 'Devices', icon: Monitor },
+              ].map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`flex shrink-0 items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-skillflex-accent text-white'
+                        : 'text-gray-400 hover:bg-skillflex-bg hover:text-gray-200'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          <main className="min-w-0 flex-1">
+        {activeTab === 'feed' && (
+        <>
         {/* Feed Fetch Limits Control */}
         <form
           onSubmit={handleSaveLimits}
@@ -329,7 +364,11 @@ export default function Dashboard() {
             Save Fetch Limits
           </button>
         </form>
+        </>
+        )}
 
+        {activeTab === 'overview' && (
+        <>
         {/* 30-Day Watch History */}
         <section className="mb-8 rounded-xl border border-skillflex-border bg-skillflex-surface p-5">
           <div className="mb-4 flex items-center justify-between">
@@ -497,7 +536,11 @@ export default function Dashboard() {
             </div>
           )}
         </section>
+        </>
+        )}
 
+        {activeTab === 'channels' && (
+        <>
         <form
           onSubmit={handleAdd}
           className="mb-8 grid gap-3 rounded-xl border border-skillflex-border bg-skillflex-surface p-5 sm:grid-cols-4"
@@ -567,8 +610,11 @@ export default function Dashboard() {
             </ul>
           )}
         </div>
+        </>
+        )}
 
-        <div className="mt-8 overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
+        {activeTab === 'feed' && (
+        <div className="overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-skillflex-border px-5 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <Bell className="h-4 w-4 text-skillflex-accent" />
@@ -676,8 +722,10 @@ export default function Dashboard() {
             </div>
           </form>
         </div>
+        )}
 
-        <div className="mt-8 overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
+        {activeTab === 'access' && (
+        <div className="overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
           <div className="flex items-center gap-2 border-b border-skillflex-border px-5 py-3 text-sm font-semibold text-white">
             <UserCheck className="h-4 w-4 text-skillflex-accent" />
             Friend Access (Video &amp; Reel Only)
@@ -814,8 +862,10 @@ export default function Dashboard() {
             </ul>
           )}
         </div>
+        )}
 
-        <div className="mt-8 overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
+        {activeTab === 'devices' && (
+        <div className="overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-skillflex-border px-5 py-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <Monitor className="h-4 w-4 text-skillflex-accent" />
@@ -869,7 +919,9 @@ export default function Dashboard() {
             </ul>
           )}
         </div>
+        )}
 
+        {activeTab === 'channels' && (
         <div className="mt-8 overflow-hidden rounded-xl border border-skillflex-border bg-skillflex-surface">
           <div className="border-b border-skillflex-border px-5 py-3 text-sm font-semibold text-white">
             Cached Channels ({cachedChannels.length})
@@ -901,6 +953,9 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
+        </div>
+        )}
+          </main>
         </div>
       </div>
     </div>
